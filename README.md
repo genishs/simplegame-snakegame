@@ -140,6 +140,10 @@ The branch and PR flow lives in [`docs/WORKFLOW.md`](docs/WORKFLOW.md). Short ve
 - [`docs/design/STYLE.md`](docs/design/STYLE.md) — design tokens, "아기자기" palette and motion (added with v0.3)
 - [`docs/specs/`](docs/specs/) — per-version specs
 
+## Tests
+
+`node --test tests/*.test.js` (Node 20+, no dependencies) — loads the real `game.js` and checks that every stage's map is valid and clearable (docs/specs/v0.7.0.md §4).
+
 ## Contributing
 
 1. Read `docs/WORKFLOW.md`

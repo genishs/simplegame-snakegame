@@ -19,7 +19,8 @@ A chronological ledger of what changed in each version and *why*. Newest version
 
 ### Verification
 
-- 위 자동 시험 49개 통과. 디버그 APK 빌드·에뮬레이터 확인은 이슈 #56 참고.
+- 위 자동 시험 49개 통과(`node --test tests/*.test.js`, 약 5초).
+- 디버그 APK 빌드 성공(versionName 0.7.0 / versionCode 70001). Pixel 6 에뮬레이터(API 36)에서 스테이지 14·18·23 을 실제 앱으로 확인: 벽 그리기, 이동 과일, 「남은 칸」(89), 벽에 부딪히면 「게임 끝」. 나머지 스테이지는 웹 화면(헤드리스 Chrome)으로 모양만 확인.
 
 ---
 
