@@ -112,6 +112,7 @@ Versions advance one slice at a time. The number lives in one place, `const GAME
 | v0.6.5 | 소화 덩어리 그리기 비용 줄이기, 좁은 세로 화면 넘침 수정, 앱 최고점 즉시 저장 (웹은 바로, 안드로이드는 다음 출시 — versionCode 60501) | ✅ |
 | v0.6.6 | 스테이지 곡선 재설계 — 속도 1%씩, 1~10 과일 수 증가, 11~13 판 채우기 + 모든 스테이지 클리어, 「11 스테이지부터 시작」 (웹은 바로, 안드로이드는 다음 출시 — versionCode 60601) | ✅ |
 | v0.6.7 | 판 채우기 스테이지(11~13) 속도를 300·270·250ms로 늦춤 (웹은 바로, 안드로이드는 다음 출시 — versionCode 60701) | ✅ |
+| v0.7.0 | 스테이지 14~23 추가 — 돌벽(장애물) 도입, 14~21 벽 있는 20×20, 22~23 벽 있는 판 채우기, 마지막은 23 (웹은 바로, 안드로이드는 다음 출시 — versionCode 70001) | ✅ |
 | v1.0 | Cozy graphic identity complete | reserved |
 
 See `HISTORY.md` for the full ledger.

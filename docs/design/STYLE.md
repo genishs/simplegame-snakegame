@@ -18,6 +18,7 @@ Calm. Friendly. A little bit warm. Not aggressive, not arcadey. Pastel over satu
 | `--text-muted` | `#8a7460` | Hints, secondary text |
 | `--accent` | `#f4a261` | HUD accents (warm orange) |
 | `--snake-body` | `#7cc47c` | Snake body (soft sage green) |
+| `--wall-body` / `--wall-top` | `#b8956a` / `#cfae86` | v0.7.0 stone wall block (warm clay, lighter top face). In `TOKEN.wallBody` / `TOKEN.wallTop`. Same warm family as `--border-board`, never gray. |
 | `--snake-head` | `#6bb96b` | Snake head (one shade richer) |
 | `--snake-shadow` | `rgba(60, 100, 60, 0.18)` | Inner shadow on segments |
 | `--apple-body` | `#ef6f6c` | Apple red (warm coral, not fire) |

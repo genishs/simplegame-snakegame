@@ -1,7 +1,7 @@
 // Single source of truth for the version (issue #26). The page's version label is
 // filled from this, and android/app/build.gradle.kts parses this exact line to
 // derive versionName/versionCode — keep the `const GAME_VERSION = 'X.Y.Z';` form.
-const GAME_VERSION = '0.6.7';
+const GAME_VERSION = '0.7.0';
 
 const versionEl = document.getElementById("version");
 if (versionEl) versionEl.textContent = `v${GAME_VERSION}`;
@@ -30,7 +30,6 @@ const btnChoiceSkip    = document.getElementById("btn-choice-skip");
 const btnChoiceFill    = document.getElementById("btn-choice-fill"); // v0.6.6 (#50)
 const choiceBtns = [btnChoiceTutorial, btnChoiceSkip, btnChoiceFill];
 
-// v0.5.7 — help modal DOM references
 const helpModal    = document.getElementById("help-modal");
 const btnHelpClose = document.getElementById("btn-help-close");
 const btnHelpOpen  = document.getElementById("btn-help-open");
@@ -81,6 +80,8 @@ const TOKEN = {
   bgBoard: "#fff4dc",
   gridLine: "rgba(120, 90, 60, 0.06)",
   maskOutside: "rgba(120, 90, 60, 0.18)",
+  wallBody: "#b8956a", // v0.7.0 walls
+  wallTop: "#cfae86",
   snakeBody: "#7cc47c",
   snakeHead: "#6bb96b",
   snakeShadow: "rgba(60, 100, 60, 0.18)",
@@ -97,7 +98,6 @@ const TOKEN = {
   eatSquashX: 1.18,
   eatSquashY: 0.88,
   eatSquashDur: 180,
-  // v0.5.2 head geometry (CELL-relative — computed inline in draw using cellSize)
   headLengthFactor: 1.10,
   headWidthFactor: 0.92,
   headEyeOffsetForwardFactor: 0.18,
@@ -108,7 +108,6 @@ const TOKEN = {
   headTongueLength: 3,
   headTonguePeriod: 1600,
   headTongueOn: 120,
-  // v0.5.2 body token (factor; actual = cellSize * 0.86)
   bodyThicknessFactor: 0.86,
   // v0.6.4 rounded path: a late turn press still bends in over at least this many ticks
   bendMinTicks: 0.4,
@@ -128,14 +127,11 @@ const TOKEN = {
   bulgeTintEndScale: 0.6,  // fruit size at the tail, relative to spawn
   bulgeTintAlphaStart: 0.9,
   bulgeTintAlphaEnd: 0.12,
-  // v0.5.7 wiggle tokens (v0.5.9: 절제 — 토큰 값만 하향, drawBulges 구조 불변)
   wiggleAmpFactor: 0.07,    // was 0.15 — amplitude = cellSize * 0.07 (~1.4px peak)
   wiggleFreqHz: 1.5,        // was 2.0 — 속도 절제 (full cycle 667ms)
   wigglePhaseStep: Math.PI / 3, // 유지 (anti-sync), 절제 대상 아님
-  // v0.5.9 tongue flick tokens (idle headTongue* 재사용, 신규 색 없음)
   tongueFlickDur: 200,           // ms — idle 120ms보다 길게 = 차별화
   tongueFlickLengthScale: 1.6,   // headTongueLength * 1.6 peak (~4.8px)
-  // v0.5.9 yawn tokens (머리 squash 변형 재사용, 신규 색 없음)
   yawnAfterMs: 5000,       // 연속 직진 임계
   yawnCooldownMs: 8000,    // 재트리거 쿨다운
   yawnDur: 900,            // 1회 모션 지속(느린 하품)
@@ -155,26 +151,47 @@ const TOKEN = {
   countdownSkipColor: "#8a7460",
 };
 
-// v0.6.0 — spawnCount: 동시 스폰 과일 수, fruitMoves: 머리로 드리프트하는 이동 과일.
-// 미정의 필드는 코드에서 기본값(spawnCount=1, fruitMoves=false)으로 폴백한다(Decision G).
-// v0.6.6 (#50) — tick = round(STAGE_TICK_BASE × STAGE_TICK_STEP^(n−1)): 1% faster per
-// stage. 1–10 clear on apples (5→20); 11–13 (fillBoard, even boards) clear when the snake
-// fills every cell, and 13 ends the run. #30: St3 fruit stays still, 7–10 move.
+// Stage table (docs/specs/v0.6.6.md, v0.7.0.md). tick = round(220 × 0.99^(n−1)); missing
+// spawnCount/fruitMoves fall back to 1/false. Apple stages clear on a count, fill stages
+// (even boards) when the snake fills every free cell; the last stage ends the run.
 const STAGE_TICK_BASE = 220;
 const STAGE_TICK_STEP = 0.99;
-// v0.6.7 (#50) — fill-board stages 11–13 are slower than the curve (small boards felt too fast)
-const FILL_TICK = { 11: 300, 12: 270, 13: 250 };
+// fill stages are slower than the curve (small boards felt too fast)
+const FILL_TICK = { 11: 300, 12: 270, 13: 250, 22: 270, 23: 250 };
 function stageTick(n) { return FILL_TICK[n] || Math.round(STAGE_TICK_BASE * Math.pow(STAGE_TICK_STEP, n - 1)); }
 // st(n, board size, apples to clear | null = fill the board, fruits at once, fruit moves)
-const st = (n, k, apples, spawnCount, fruitMoves) => ({ id: n, label: "스테이지 " + n, cols: k, rows: k,
-  tick: stageTick(n), snakeLen: 3, clearAfterApples: apples, fillBoard: apples == null, spawnCount, fruitMoves, noFailOnHit: false });
+// walls (v0.7.0): rectangles [x, y, w, h] of solid cells; hitting one ends the run.
+const st = (n, k, apples, spawnCount, fruitMoves, walls) => ({ id: n, label: "스테이지 " + n, cols: k, rows: k,
+  tick: stageTick(n), snakeLen: 3, clearAfterApples: apples, fillBoard: apples == null, spawnCount, fruitMoves, noFailOnHit: false, walls: walls || [] });
 const STAGES = [
   { id: "tutorial", label: "튜토리얼", cols: 5, rows: 5, tick: 420, snakeLen: 2, clearAfterApples: 3, spawnCount: 1, fruitMoves: false, noFailOnHit: true },
   st(1, 20, 5, 1, false), st(2, 20, 6, 1, false), st(3, 20, 7, 1, false), st(4, 20, 8, 3, false),
   st(5, 20, 10, 3, false), st(6, 20, 12, 5, false), st(7, 20, 14, 5, true), st(8, 20, 16, 5, true),
   st(9, 20, 18, 8, true), st(10, 20, 20, 8, true),
   st(11, 6, null, 1, false), st(12, 8, null, 1, false), st(13, 10, null, 1, false),
+  // v0.7.0 — walled stages: 14–21 apples, 22–23 fill
+  st(14, 20, 10, 3, false, [[4, 4, 2, 2], [14, 4, 2, 2], [4, 14, 2, 2], [14, 14, 2, 2]]),
+  st(15, 20, 12, 3, false, [[3, 5, 6, 1], [11, 5, 6, 1], [3, 14, 6, 1], [11, 14, 6, 1]]),
+  st(16, 20, 14, 5, false, [[5, 3, 1, 6], [14, 3, 1, 6], [5, 11, 1, 6], [14, 11, 1, 6]]),
+  st(17, 20, 16, 5, false, [[3, 3, 6, 1], [11, 3, 6, 1], [3, 16, 6, 1], [11, 16, 6, 1], [3, 4, 1, 5], [3, 11, 1, 5], [16, 4, 1, 5], [16, 11, 1, 5]]),
+  st(18, 20, 18, 5, true, [3, 7, 12, 16].flatMap((y) => [3, 7, 12, 16].map((x) => [x, y, 1, 1]))),
+  st(19, 20, 20, 5, true, [[0, 6, 15, 1], [5, 13, 15, 1]]),
+  st(20, 20, 22, 8, true, [1, 2, 3, 4, 5, 6].flatMap((i) => [[i, i, 1, 1], [19 - i, i, 1, 1], [i, 19 - i, 1, 1], [19 - i, 19 - i, 1, 1]])),
+  st(21, 20, 24, 8, true, [[0, 6, 3, 1], [5, 6, 10, 1], [17, 6, 3, 1], [0, 14, 5, 1], [7, 14, 6, 1], [15, 14, 5, 1]]),
+  st(22, 8, null, 1, false, [[1, 1, 2, 2], [5, 5, 2, 2]]),
+  st(23, 10, null, 1, false, [[2, 2, 2, 2], [6, 6, 2, 2]]),
 ];
+// wall cells of the loaded stage (keys y*cols+x)
+let wallSet = new Set();
+function buildWalls() {
+  wallSet = new Set();
+  for (const [x, y, w, h] of stage.walls || []) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) wallSet.add((y + j) * stage.cols + x + i);
+  }
+}
+const isWall = (x, y) => wallSet.has(y * stage.cols + x);
+// fillBoard clear length
+const stageCells = () => stage.cols * stage.rows - wallSet.size;
 // 시작 메뉴 선택지 → STAGES 인덱스 (튜토리얼 / 바로 시작 / 11 스테이지부터)
 const CHOICE_STAGES = [0, 1, 11];
 
@@ -230,7 +247,6 @@ let lastFrame = 0;
 let eatStart = -Infinity;
 let stageClearAt = 0;
 
-// v0.5.9 head ambient state (render-only; never affects logic/collision/score)
 let tongueFlickAt = -Infinity; // timestamp of last apple-eat tongue flick
 let lastTurnAt = -Infinity;    // timestamp of last applied heading change (straight-run anchor)
 let yawnAt = -Infinity;        // timestamp of last yawn trigger (drives duration + cooldown)
@@ -267,7 +283,6 @@ function init() {
   state = STATE.READY;
   tickAccum = 0;
   eatStart = -Infinity;
-  // v0.5.9 — reset head ambient state
   tongueFlickAt = -Infinity;
   lastTurnAt = -Infinity;
   yawnAt = -Infinity;
@@ -284,7 +299,6 @@ function init() {
     uiText("← → 또는 A D — 회전 · 스페이스 — 시작/일시정지/재시작", "회전 버튼이나 화면 왼쪽·오른쪽 탭 — 회전"),
   );
   updateAuxButton();
-  // v0.5.7 — auto-show help on first visit
   try {
     if (!localStorage.getItem("snakegame.helpSeen")) openHelp(STATE.READY);
   } catch (_) {}
@@ -296,6 +310,7 @@ function loadStage(idx) {
   // placing food / drawing, so stage transitions (e.g. 5x5 tutorial → 20x20)
   // rescale instead of keeping the previous stage's cell size.
   resizeCanvas();
+  buildWalls();
   applesEaten = 0;
   const startX = Math.floor(stage.cols / 2) - Math.floor(stage.snakeLen / 2);
   const startY = Math.floor(stage.rows / 2);
@@ -329,6 +344,7 @@ function emptyCells() {
   const occupied = new Set();
   for (const s of snake) occupied.add(s.y * stage.cols + s.x);
   for (const f of foods) occupied.add(f.y * stage.cols + f.x);
+  for (const w of wallSet) occupied.add(w);
   const cells = [];
   for (let y = 0; y < stage.rows; y++) {
     for (let x = 0; x < stage.cols; x++) {
@@ -363,7 +379,7 @@ function updateHud() {
   bestEl.textContent = best;
   stageEl.textContent = stage.label;
   cellsWrapEl.hidden = !stage.fillBoard;
-  if (stage.fillBoard) cellsLeftEl.textContent = stage.cols * stage.rows - snake.length;
+  if (stage.fillBoard) cellsLeftEl.textContent = stageCells() - snake.length;
 }
 
 // v0.6.2 (#25) — touch-first devices (phones, tablets, the Android app) get touch
@@ -479,6 +495,7 @@ function advanceStage() {
 
 function wouldHit(head) {
   if (head.x < 0 || head.x >= stage.cols || head.y < 0 || head.y >= stage.rows) return true;
+  if (isWall(head.x, head.y)) return true; // v0.7.0
   // exclude tail tip — it will move out of the way unless the snake is also growing
   return snake.some((s, i) => i < snake.length - 1 && s.x === head.x && s.y === head.y);
 }
@@ -506,7 +523,6 @@ function enterChoice() {
   updateAuxButton();
 }
 
-// v0.5.7 — help screen functions
 let helpReturnState = STATE.READY;
 let helpReturnFocus = null;
 
@@ -592,7 +608,7 @@ function tick() {
     }
     spawnBulge();
     // Clear on apples (Set D) or, on fillBoard stages, a full board; no respawn on clear.
-    if (stage.fillBoard ? snake.length >= stage.cols * stage.rows
+    if (stage.fillBoard ? snake.length >= stageCells()
       : stage.clearAfterApples != null && applesEaten >= stage.clearAfterApples) {
       return enterStageClear();
     }
@@ -626,8 +642,11 @@ function moveFruits() {
       ny += Math.sign(dy);
     }
     // Board clamp (safety — greedy approach normally stays in-bounds).
-    f.x = Math.max(0, Math.min(stage.cols - 1, nx));
-    f.y = Math.max(0, Math.min(stage.rows - 1, ny));
+    nx = Math.max(0, Math.min(stage.cols - 1, nx));
+    ny = Math.max(0, Math.min(stage.rows - 1, ny));
+    if (isWall(nx, ny)) continue; // v0.7.0 — fruit waits at a wall
+    f.x = nx;
+    f.y = ny;
   }
 }
 
@@ -929,6 +948,17 @@ function drawBackground() {
     ctx.moveTo(off.x, off.y + j * cellSize + 0.5);
     ctx.lineTo(off.x + w, off.y + j * cellSize + 0.5);
     ctx.stroke();
+  }
+  // v0.7.0 — walls: warm stone blocks with a lighter top face
+  for (const k of wallSet) {
+    const x = off.x + (k % stage.cols) * cellSize;
+    const y = off.y + Math.floor(k / stage.cols) * cellSize;
+    ctx.fillStyle = TOKEN.wallBody;
+    roundedRect(x + 0.5, y + 0.5, cellSize - 1, cellSize - 1, TOKEN.radiusCell * 0.6);
+    ctx.fill();
+    ctx.fillStyle = TOKEN.wallTop;
+    roundedRect(x + 0.5, y + 0.5, cellSize - 1, (cellSize - 1) * 0.55, TOKEN.radiusCell * 0.6);
+    ctx.fill();
   }
 }
 
@@ -1442,7 +1472,6 @@ btnChoiceTutorial.addEventListener("pointerdown", (e) => { e.preventDefault(); c
 btnChoiceSkip.addEventListener("pointerdown", (e) => { e.preventDefault(); confirmChoice(1); });
 btnChoiceFill.addEventListener("pointerdown", (e) => { e.preventDefault(); confirmChoice(2); });
 
-// v0.5.7 — help modal wiring
 if (btnHelpClose) {
   btnHelpClose.addEventListener("click", () => closeHelp());
 }
